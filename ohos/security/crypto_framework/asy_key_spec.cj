@@ -454,6 +454,9 @@ private func asyKeySpecItemValue(item: AsyKeySpecItem): Int32 {
     throw IllegalArgumentException("The type is not supported.")
 }
 
+/**
+ * Describes the value of a key parameter. The value can be of different types, such as BigInt, Int32, String, and Array<UInt8>.
+ */
 @!APILevel[
     since: "26.1.0",
     syscap: "SystemCapability.Security.CryptoFramework"

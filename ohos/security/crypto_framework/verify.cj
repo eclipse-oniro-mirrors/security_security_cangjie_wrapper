@@ -64,7 +64,7 @@ public func createVerify(algName: String): Verify {
 }
 
 /**
- * Signature verification class, defining methods for verifying signatures using a public key.
+ * Signature verification class, defining methods for verifying signatures using a public key. Before use, you must create a Verify instance by using createVerify. Invoke init(), update(), and verify() in this class in sequence to complete the signature verification. The Verify class does not support repeated initialization. When a new key is used for signature verification, you must create a new Verify instance and call init() for initialization. The signature verification mode is determined in createVerify(), and the key is set by init(). If the signed message is short, you can call verify() to pass in the signed message and signature (signatureData) for signature verification after init(). That is, you do not need to use update(). If the signed message is too long, you can call update() multiple times to pass in the signed message by segment, and then call verify() to verify the full text of the message. After all the data is passed in by using update(), verify() can be called to verify the signature data. If the DSA algorithm is used for signature verification and the digest algorithm is NoHash, update() is not supported. If update() is called in this case, ERR_CRYPTO_OPERATION will be returned.
  */
 @!APILevel[
     since: "26.1.0",
