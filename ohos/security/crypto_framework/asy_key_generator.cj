@@ -51,7 +51,7 @@ public func createAsyKeyGenerator(algName: String): AsyKeyGenerator {
 }
 
 /**
- * Asymmetric key generator class, defining methods for generating asymmetric keys.
+ * Asymmetric key generator class, defining methods for generating asymmetric keys. Before use, you must create an AsyKeyGenerator instance by using createAsyKeyGenerator.
  */
 @!APILevel[
     since: "26.1.0",

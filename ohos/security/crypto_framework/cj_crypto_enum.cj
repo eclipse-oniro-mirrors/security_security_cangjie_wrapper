@@ -125,10 +125,6 @@ func checkAndThrow(errCode: Int32) {
     }
 }
 
-/**
- * Enum for obtain the crypto operation.
- *
- */
 @Derive[ToString, Equatable]
 /**
  * Enumerates the cryptographic operations.
@@ -166,10 +162,6 @@ public enum CryptoMode {
     }
 }
 
-/**
- * Enum for encryption specified parameters.
- *
- */
 @Derive[ToString, Equatable]
 /**
  * Enum for encryption specified parameters.
