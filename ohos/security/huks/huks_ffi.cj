@@ -20,6 +20,8 @@ package ohos.security.huks
 foreign {
     func memcpy_s(dest: CPointer<Byte>, destMax: UIntNative, src: CPointer<Byte>, count: UIntNative): Int32
 
+    func memset_s(dest: CPointer<Byte>, destMax: UIntNative, c: Int32, count: UIntNative): Int32
+
     func calloc(nitems: UIntNative, size: UIntNative): CPointer<Unit>
 
     func FfiOHOSInitSession(

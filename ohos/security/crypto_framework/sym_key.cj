@@ -118,9 +118,9 @@ public class SymKey <: RemoteDataLite & Key {
                 let errCode = FfiOHOSSymKeyGetEncoded(getID(), cp)
                 checkAndThrow(errCode)
                 let blob = cp.read().toDataBlob()
-                cp.read().free()
                 return blob
             } finally {
+                cp.read().free()
                 LibC.free(cp)
             }
         }

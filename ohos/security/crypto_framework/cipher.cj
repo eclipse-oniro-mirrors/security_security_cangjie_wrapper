@@ -81,6 +81,7 @@ public func createCipher(transformation: String): Cipher {
 ]
 public class Cipher <: RemoteDataLite {
     private let _algName: String
+    private var boundKey_: ?Key = None
 
     init(id: Int64, algName: String) {
         super(id)
@@ -131,8 +132,11 @@ public class Cipher <: RemoteDataLite {
         unsafe {
             let k = match (key) {
                 case v: SymKey => v.getKey()
+                case v: PubKey => v.getRawPointer()
+                case v: PriKey => v.getRawPointer()
                 case _ => throw BusinessException(ERR_PARAMETER_ERROR, "Parameter error.")
             }
+            this.boundKey_ = Some(key)
             match (params) {
                 case Some(v) => match (v) {
                     case spec: IvParamsSpec =>

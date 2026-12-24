@@ -21,6 +21,8 @@ import ohos.labels.APILevel
 
 foreign func memcpy_s(dest: CPointer<UInt8>, destMax: UIntNative, src: CPointer<UInt8>, count: UIntNative): Int32
 
+foreign func memset_s(dest: CPointer<UInt8>, destMax: UIntNative, c: Int32, count: UIntNative): Int32
+
 /**
  * Defines a buffer array of the Binary Large Object (BLOB) type.
  */
