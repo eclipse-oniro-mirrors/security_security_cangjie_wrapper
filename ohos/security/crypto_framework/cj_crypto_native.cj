@@ -18,7 +18,6 @@
 package ohos.security.crypto_framework
 
 import ohos.ffi.safeMalloc
-import std.math.numeric.BigInt
 import ohos.business_exception.BusinessException
 
 @C
@@ -83,23 +82,6 @@ struct HcfBigInteger {
         let data: CPointer<UInt8>,
         let len: UInt32
     ) {}
-
-    init(value: BigInt) {
-        let digits = value.toBytes()
-        digits.reverse()
-        unsafe {
-            if (digits.size == 0) {
-                this.data = CPointer<UInt8>()
-                this.len = 0
-            } else {
-                this.data = safeMalloc<UInt8>(count: digits.size)
-                this.len = UInt32(digits.size)
-                let cp = acquireArrayRawData(digits)
-                memcpy_s(this.data, UIntNative(this.len), cp.pointer, UIntNative(this.len))
-                releaseArrayRawData(cp)
-            }
-        }
-    }
 
     func toArray(): Array<UInt8> {
         if (data.isNull()) {
