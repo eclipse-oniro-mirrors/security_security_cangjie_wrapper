@@ -39,6 +39,8 @@ foreign {
 
     func FfiOHOSPriKeyGetFormat(id: Int64, errCode: CPointer<Int32>): CString
 
+    func FfiOHOSPriKeyGetRawPointer(id: Int64): CPointer<Unit>
+
     func FFiOHOSPubKeyGetAsyKeySpecByNum(id: Int64, itemType: Int32, errCode: CPointer<Int32>): IntNative
 
     func FFiOHOSPubKeyGetAsyKeySpecByStr(id: Int64, itemType: Int32, errCode: CPointer<Int32>): CString
@@ -265,6 +267,10 @@ public class PriKey <: Key {
 
     func getId(): Int64 {
         impl.getId()
+    }
+
+    func getRawPointer(): CPointer<Unit> {
+        return unsafe { FfiOHOSPriKeyGetRawPointer(impl.getId()) }
     }
 }
 

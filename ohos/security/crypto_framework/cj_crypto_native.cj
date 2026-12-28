@@ -18,7 +18,7 @@
 package ohos.security.crypto_framework
 
 import ohos.ffi.safeMalloc
-import std.math.numeric.BigInt
+import ohos.business_exception.BusinessException
 
 @C
 struct HcfBlob {
@@ -58,7 +58,12 @@ struct HcfBlob {
     }
 
     func free(): Unit {
-        unsafe { LibC.free<UInt8>(head) }
+        unsafe {
+            if (!head.isNull() && size > 0) {
+                memset_s(head, size, 0, size)
+            }
+            LibC.free<UInt8>(head)
+        }
     }
 }
 
@@ -78,23 +83,6 @@ struct HcfBigInteger {
         let len: UInt32
     ) {}
 
-    init(value: BigInt) {
-        let digits = value.toBytes()
-        digits.reverse()
-        unsafe {
-            if (digits.size == 0) {
-                this.data = CPointer<UInt8>()
-                this.len = 0
-            } else {
-                this.data = safeMalloc<UInt8>(count: digits.size)
-                this.len = UInt32(digits.size)
-                let cp = acquireArrayRawData(digits)
-                memcpy_s(this.data, UIntNative(this.len), cp.pointer, UIntNative(this.len))
-                releaseArrayRawData(cp)
-            }
-        }
-    }
-
     func toArray(): Array<UInt8> {
         if (data.isNull()) {
             return []
@@ -110,6 +98,11 @@ struct HcfBigInteger {
     }
 
     func free(): Unit {
-        unsafe { LibC.free(data) }
+        unsafe {
+            if (!data.isNull() && len > 0) {
+                memset_s(data, UIntNative(len), 0, UIntNative(len))
+            }
+            LibC.free(data)
+        }
     }
 }

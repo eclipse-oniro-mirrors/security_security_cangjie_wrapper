@@ -19,6 +19,7 @@ package ohos.security.huks
 
 import ohos.labels.APILevel
 import ohos.business_exception.BusinessException
+import std.collection.ArrayList
 
 /**
  * Initializes a session for a key operation.
@@ -212,22 +213,22 @@ struct SessionParams {
 
 func updateOrFinishSession(params: SessionParams, properties: Array<HuksParam>,
     handle: HuksHandleId, token: Bytes, isUpdate: Bool) {
+    let effectiveProperties = if (!token.isEmpty()) {
+        let props = ArrayList<HuksParam>(properties)
+        props.add(HuksParam(HuksTag.HUKS_TAG_AUTH_TOKEN, HuksParamValue.BytesValue(token)))
+        props.toArray()
+    } else {
+        properties
+    }
+
     let paramSet: HksParamSet
     try {
-        paramSet = HksParamSet(properties)	
-    } catch (e: Exception) {		
-        throw e	
-    }	
+        paramSet = HksParamSet(effectiveProperties)
+    } catch (e: Exception) {
+        throw e
+    }
 
-    if (!token.isEmpty()) {	
-        if (!paramSet.write(HuksTag.HUKS_TAG_AUTH_TOKEN, token)) {	
-            throw BusinessException(	
-                HuksExceptionErrCode.HuksErrCodeIllegalArgument.getValue(),	
-                "properties too big"	
-            )	
-        }	
-    }	
-    // create OhosHksBlob for user ffi from handle 	
+    // create OhosHksBlob for user ffi from handle
     var handleBlob: OhosHksBlob
     try {
         handleBlob = unsafe { OhosHksBlob.mallocFromBytes(handle.data) }

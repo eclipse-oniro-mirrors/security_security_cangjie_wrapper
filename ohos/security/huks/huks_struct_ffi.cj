@@ -54,6 +54,9 @@ struct OhosHksBlob {
     }
 
     unsafe func free() {
+        if (this.data.isNotNull() && this.size > 0) {
+            memset_s(this.data, UIntNative(this.size), 0, UIntNative(this.size))
+        }
         LibC.free(this.data)
     }
 
@@ -123,13 +126,13 @@ class HksParamSet {
     // may be rewritten in place by the native side (HksFreshParamSet redirects them to internal
     // offsets of the paramSet), so destruction must never free pointers read back from rawBuffer.
     // Only the pointers recorded here are freed, which are exactly the buffers we malloc'd.
-    private var blobPtrs: ArrayList<CPointer<UInt8>>
+    private var blobPtrs: ArrayList<OhosHksBlob>
 
     /**
      * @throws { BusinessException } 17620001 - Memory error.
      */
     init(properties: Array<HuksParam>) {
-        this.blobPtrs = ArrayList<CPointer<UInt8>>()
+        this.blobPtrs = ArrayList<OhosHksBlob>()
         this.paramCnt = 0
         this.paramSetSize = UInt32(sizeOf<UInt32>() * 2)
         this.rawBuffer = CPointer<Byte>()
@@ -324,7 +327,7 @@ class HksParamSet {
      */
     func write(tag: UInt32, data: Bytes): Bool {
         let prepareSize = if (data.isEmpty()) {
-            1
+            0
         } else {
             data.size
         }
@@ -332,19 +335,19 @@ class HksParamSet {
             return false
         }
         let blob: OhosHksBlob = if (data.isEmpty()) {
-            // if content is empty, write a null byte
+            // if content is empty, allocate 1 byte placeholder but keep size = 0
             let byte = LibC.malloc<UInt8>()
-            this.blobPtrs.add(byte)
-            let _blob = OhosHksBlob(1, byte)
-            unsafe { _blob.data.write(0) }
+            let _blob = OhosHksBlob(0, byte)
+            this.blobPtrs.add(_blob)
             _blob
         } else {
             let blobData = LibC.malloc<UInt8>(count: data.size)
             if (blobData.isNull()) {
+                this.clear()
                 throw BusinessException(17620001, "Memory error.")
             }
-            this.blobPtrs.add(blobData)
             let _blob = OhosHksBlob(UInt32(data.size), blobData)
+            this.blobPtrs.add(_blob)
             unsafe {
                 let src = acquireArrayRawData(data)
                 memcpy_s(_blob.data, UIntNative(_blob.size), src.pointer, UIntNative(data.size))
@@ -382,13 +385,13 @@ class HksParamSet {
 
     ~init() {
         if (this.rawBuffer.isNotNull()) {
-            HksParamSet.freeOwned(this.rawBuffer, this.blobPtrs)
+            HksParamSet.freeOwned(this.rawBuffer, this.paramSetSize, this.blobPtrs)
         }
     }
 
     func clear() {
         if (this.rawBuffer.isNotNull()) {
-            HksParamSet.freeOwned(this.rawBuffer, this.blobPtrs)
+            HksParamSet.freeOwned(this.rawBuffer, this.paramSetSize, this.blobPtrs)
             this.rawBuffer = CPointer() // set to null, avoid double free in ~init
         }
     }
@@ -401,12 +404,13 @@ class HksParamSet {
      * still valid heap chunks, so freeing the recorded pointers is always correct.
      * Must stay static: finalizers cannot call instance functions.
      */
-    private static func freeOwned(rawBuffer: CPointer<Byte>, blobPtrs: ArrayList<CPointer<UInt8>>) {
+    private static func freeOwned(rawBuffer: CPointer<Byte>, rawBufferSize: UInt32, blobPtrs: ArrayList<OhosHksBlob>) {
         unsafe {
-            for (p in blobPtrs) {
-                if (p.isNotNull()) {
-                    LibC.free(p)
-                }
+            for (blob in blobPtrs) {
+                blob.free()
+            }
+            if (rawBuffer.isNotNull() && rawBufferSize > 0) {
+                memset_s(rawBuffer, UIntNative(rawBufferSize), 0, UIntNative(rawBufferSize))
             }
             LibC.free(rawBuffer)
         }
@@ -437,6 +441,7 @@ class ReadOnlyHksParamSet {
             for (_ in 0..Int64(paramCnt)) {
                 let tag = CPointer<UInt32>(ptr).read()
                 if (!HuksTag.checkValid(tag)) {
+                    ptr += 1
                     continue
                 }
                 let dataPtr = CPointer<Byte>(ptr) + 8 // offset = 8
