@@ -122,6 +122,7 @@ class HksParamSet {
     // rawbuffer is automatically destructed based on the lifecycle.
     var rawBuffer: CPointer<Byte>
     var paramPtr: CPointer<Byte>
+    private let capacity: UInt32
     // Original malloc'd blob buffers owned by this object. The blob.data fields inside rawBuffer
     // may be rewritten in place by the native side (HksFreshParamSet redirects them to internal
     // offsets of the paramSet), so destruction must never free pointers read back from rawBuffer.
@@ -138,6 +139,7 @@ class HksParamSet {
         this.rawBuffer = CPointer<Byte>()
         this.paramPtr = CPointer<Byte>()
         let totalSize = HksParamSet.calcTotalSize(properties)
+        this.capacity = totalSize
         this.rawBuffer = unsafe {
             CPointer<UInt8>(
                 calloc(
@@ -197,7 +199,7 @@ class HksParamSet {
         }
         match (p.value.toBytes()) {
             case Some(bs) =>
-                let prepareSize = if (bs.isEmpty()) { 1 } else { bs.size }
+                let prepareSize = if (bs.isEmpty()) { 0 } else { bs.size }
                 if (newSize > HKS_PARAM_SET_MAX_SIZE - UInt32(prepareSize)) {
                     throw BusinessException(
                         HuksExceptionErrCode.HuksErrCodeIllegalArgument.getValue(),
@@ -309,6 +311,9 @@ class HksParamSet {
         if (this.paramCnt + 1 > HKS_PARAM_SET_MAX_CNT) {
             return false
         }
+        if (this.paramSetSize + UInt32(sizeOf<OhosHksParam>()) > this.capacity) {
+            return false
+        }
         if (this.paramSetSize + UInt32(sizeOf<OhosHksParam>()) > HKS_PARAM_SET_MAX_SIZE) {
             return false
         }
@@ -331,12 +336,17 @@ class HksParamSet {
         } else {
             data.size
         }
-        if (this.paramSetSize + UInt32(sizeOf<OhosHksParam>()) + UInt32(prepareSize) > HKS_PARAM_SET_MAX_SIZE) {
+        let newSize = this.paramSetSize + UInt32(sizeOf<OhosHksParam>()) + UInt32(prepareSize)
+        if (newSize > this.capacity || newSize > HKS_PARAM_SET_MAX_SIZE) {
             return false
         }
         let blob: OhosHksBlob = if (data.isEmpty()) {
             // if content is empty, allocate 1 byte placeholder but keep size = 0
             let byte = LibC.malloc<UInt8>()
+            if (byte.isNull()) {
+                this.clear()
+                throw BusinessException(17620001, "Memory error.")
+            }
             let _blob = OhosHksBlob(0, byte)
             this.blobPtrs.add(_blob)
             _blob
@@ -371,7 +381,7 @@ class HksParamSet {
                 if ((param.tag & HKS_TAG_TYPE_MASK) == HKS_TAG_TYPE_BYTES) {
                     memcpy_s(
                         this.rawBuffer + offset,
-                        UIntNative(Int64(this.paramSetSize) - offset),
+                        UIntNative(Int64(this.capacity) - offset),
                         param.value.data,
                         UIntNative(param.value.size)
                     )
@@ -385,13 +395,13 @@ class HksParamSet {
 
     ~init() {
         if (this.rawBuffer.isNotNull()) {
-            HksParamSet.freeOwned(this.rawBuffer, this.paramSetSize, this.blobPtrs)
+            HksParamSet.freeOwned(this.rawBuffer, this.capacity, this.blobPtrs)
         }
     }
 
     func clear() {
         if (this.rawBuffer.isNotNull()) {
-            HksParamSet.freeOwned(this.rawBuffer, this.paramSetSize, this.blobPtrs)
+            HksParamSet.freeOwned(this.rawBuffer, this.capacity, this.blobPtrs)
             this.rawBuffer = CPointer() // set to null, avoid double free in ~init
         }
     }
@@ -419,11 +429,13 @@ class HksParamSet {
 
 class ReadOnlyHksParamSet {
     let rawBuffer: CPointer<Byte>
+    private let bufferSize: UInt32
 
     /**
      * @throws { BusinessException } 17620001 - Memory error.
      */
     init(paramSetSize: UInt32) {
+        this.bufferSize = paramSetSize
         this.rawBuffer = LibC.malloc<Byte>(count: Int64(paramSetSize))
         if (rawBuffer.isNull()) {
             throw BusinessException(17620001, "Memory error.")
@@ -483,6 +495,9 @@ class ReadOnlyHksParamSet {
 
     ~init() {
         unsafe {
+            if (this.rawBuffer.isNotNull() && this.bufferSize > 0) {
+                memset_s(this.rawBuffer, UIntNative(this.bufferSize), 0, UIntNative(this.bufferSize))
+            }
             LibC.free(this.rawBuffer)
         }
     }

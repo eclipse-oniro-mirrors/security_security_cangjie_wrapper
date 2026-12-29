@@ -23,7 +23,7 @@ import ohos.business_exception.{BusinessException, ERR_PARAMETER_ERROR}
 import std.math.numeric.BigInt
 
 foreign {
-    func FFiOHOSPriKeyGetAsyKeySpecByNum(id: Int64, itemType: Int32, errCode: CPointer<Int32>): IntNative
+    func FFiOHOSPriKeyGetAsyKeySpecByNum(id: Int64, itemType: Int32, errCode: CPointer<Int32>): Int32
 
     func FFiOHOSPriKeyGetAsyKeySpecByStr(id: Int64, itemType: Int32, errCode: CPointer<Int32>): CString
 
@@ -41,7 +41,7 @@ foreign {
 
     func FfiOHOSPriKeyGetRawPointer(id: Int64): CPointer<Unit>
 
-    func FFiOHOSPubKeyGetAsyKeySpecByNum(id: Int64, itemType: Int32, errCode: CPointer<Int32>): IntNative
+    func FFiOHOSPubKeyGetAsyKeySpecByNum(id: Int64, itemType: Int32, errCode: CPointer<Int32>): Int32
 
     func FFiOHOSPubKeyGetAsyKeySpecByStr(id: Int64, itemType: Int32, errCode: CPointer<Int32>): CString
 
@@ -134,26 +134,30 @@ public class PriKey <: Key {
             unsafe {
                 var errCode: Int32 = 0
                 let returnBigInt = FFiOHOSPriKeyGetAsyKeySpecByBigInt(impl.getId(), itemType.value, inout errCode)
-                checkAndThrow(errCode)
-                let res = ResultSpec.BigintValue(BigInt(true, returnBigInt.toArray()))
-                returnBigInt.free()
-                return res
+                try {
+                    checkAndThrow(errCode)
+                    return ResultSpec.BigintValue(BigInt(true, returnBigInt.toArray()))
+                } finally {
+                    returnBigInt.free()
+                }
             }
         } else if (asyKeySpecItemType == SPEC_ITEM_TYPE_NUM) {
             unsafe {
                 var errCode: Int32 = 0
                 let returnNum = FFiOHOSPriKeyGetAsyKeySpecByNum(impl.getId(), itemType.value, inout errCode)
                 checkAndThrow(errCode)
-                return ResultSpec.Int32Value(Int32(returnNum))
+                return ResultSpec.Int32Value(returnNum)
             }
         } else if (asyKeySpecItemType == SPEC_ITEM_TYPE_STR) {
             unsafe {
                 var errCode: Int32 = 0
                 let returnString = FFiOHOSPriKeyGetAsyKeySpecByStr(impl.getId(), itemType.value, inout errCode)
-                checkAndThrow(errCode)
-                let res = ResultSpec.StringValue(returnString.toString())
-                LibC.free(returnString)
-                return res
+                try {
+                    checkAndThrow(errCode)
+                    return ResultSpec.StringValue(returnString.toString())
+                } finally {
+                    LibC.free(returnString)
+                }
             }
         }
         throw BusinessException(ERR_PARAMETER_ERROR, "AsyKeySpecItem not support!")
@@ -184,13 +188,19 @@ public class PriKey <: Key {
     public func getEncodedDer(format: String): DataBlob {
         unsafe {
             let cformat = LibC.mallocCString(format)
-            var errCode: Int32 = 0
-            let returnBlob: HcfBlob = FFiOHOSPriKeyGetEncodedDer(impl.getId(), cformat, inout errCode)
-            LibC.free(cformat)
-            checkAndThrow(errCode)
-            let blob = returnBlob.toDataBlob()
-            returnBlob.free()
-            return blob
+            if (cformat.isNull()) {
+                throw BusinessException(17620001, "Memory operation failed.")
+            }
+            var returnBlob: HcfBlob = HcfBlob(CPointer<UInt8>(), 0)
+            try {
+                var errCode: Int32 = 0
+                returnBlob = FFiOHOSPriKeyGetEncodedDer(impl.getId(), cformat, inout errCode)
+                checkAndThrow(errCode)
+                return returnBlob.toDataBlob()
+            } finally {
+                LibC.free(cformat)
+                returnBlob.free()
+            }
         }
     }
 
@@ -214,13 +224,19 @@ public class PriKey <: Key {
     public func getEncodedPem(format: String): String {
         unsafe {
             let cformat = LibC.mallocCString(format)
-            var errCode: Int32 = 0
-            let ret: CString = FFiOHOSPriKeyGetEncodedPem(impl.getId(), cformat, inout errCode)
-            LibC.free(cformat)
-            checkAndThrow(errCode)
-            let str = ret.toString()
-            LibC.free(ret)
-            return str
+            if (cformat.isNull()) {
+                throw BusinessException(17620001, "Memory operation failed.")
+            }
+            var ret: CString = CString(CPointer<UInt8>())
+            try {
+                var errCode: Int32 = 0
+                ret = FFiOHOSPriKeyGetEncodedPem(impl.getId(), cformat, inout errCode)
+                checkAndThrow(errCode)
+                return ret.toString()
+            } finally {
+                LibC.free(cformat)
+                LibC.free(ret)
+            }
         }
     }
 
@@ -242,12 +258,15 @@ public class PriKey <: Key {
     ]
     public func getEncoded(): DataBlob {
         unsafe {
-            var errCode: Int32 = 0
-            let returnBlob: HcfBlob = FFiOHOSPriKeyGetEncoded(impl.getId(), inout errCode)
-            checkAndThrow(errCode)
-            let blob = returnBlob.toDataBlob()
-            returnBlob.free()
-            return blob
+            var returnBlob: HcfBlob = HcfBlob(CPointer<UInt8>(), 0)
+            try {
+                var errCode: Int32 = 0
+                returnBlob = FFiOHOSPriKeyGetEncoded(impl.getId(), inout errCode)
+                checkAndThrow(errCode)
+                return returnBlob.toDataBlob()
+            } finally {
+                returnBlob.free()
+            }
         }
     }
 
@@ -269,6 +288,8 @@ public class PriKey <: Key {
         impl.getId()
     }
 
+    // Returns a borrowed pointer owned by this PriKey wrapper. Callers must keep this PriKey
+    // alive while the returned pointer is used.
     func getRawPointer(): CPointer<Unit> {
         return unsafe { FfiOHOSPriKeyGetRawPointer(impl.getId()) }
     }
@@ -361,26 +382,30 @@ public class PubKey <: Key {
             unsafe {
                 var errCode: Int32 = 0
                 let returnBigInt = FFiOHOSPubKeyGetAsyKeySpecByBigInt(impl.getId(), itemType.value, inout errCode)
-                checkAndThrow(errCode)
-                let res = ResultSpec.BigintValue(BigInt(true, returnBigInt.toArray()))
-                returnBigInt.free()
-                return res
+                try {
+                    checkAndThrow(errCode)
+                    return ResultSpec.BigintValue(BigInt(true, returnBigInt.toArray()))
+                } finally {
+                    returnBigInt.free()
+                }
             }
         } else if (asyKeySpecItemType == SPEC_ITEM_TYPE_NUM) {
             unsafe {
                 var errCode: Int32 = 0
                 let returnNum = FFiOHOSPubKeyGetAsyKeySpecByNum(impl.getId(), itemType.value, inout errCode)
                 checkAndThrow(errCode)
-                return ResultSpec.Int32Value(Int32(returnNum))
+                return ResultSpec.Int32Value(returnNum)
             }
         } else if (asyKeySpecItemType == SPEC_ITEM_TYPE_STR) {
             unsafe {
                 var errCode: Int32 = 0
                 let returnString = FFiOHOSPubKeyGetAsyKeySpecByStr(impl.getId(), itemType.value, inout errCode)
-                checkAndThrow(errCode)
-                let res = ResultSpec.StringValue(returnString.toString())
-                LibC.free(returnString)
-                return res
+                try {
+                    checkAndThrow(errCode)
+                    return ResultSpec.StringValue(returnString.toString())
+                } finally {
+                    LibC.free(returnString)
+                }
             }
         }
         throw BusinessException(ERR_PARAMETER_ERROR, "AsyKeySpecItem not support!")
@@ -412,13 +437,19 @@ public class PubKey <: Key {
     public func getEncodedDer(format: String): DataBlob {
         unsafe {
             let cformat = LibC.mallocCString(format)
-            var errCode: Int32 = 0
-            let returnBlob: HcfBlob = FFiOHOSPubKeyGetEncodedDer(impl.getId(), cformat, inout errCode)
-            LibC.free(cformat)
-            checkAndThrow(errCode)
-            let blob = returnBlob.toDataBlob()
-            returnBlob.free()
-            return blob
+            if (cformat.isNull()) {
+                throw BusinessException(17620001, "Memory operation failed.")
+            }
+            var returnBlob: HcfBlob = HcfBlob(CPointer<UInt8>(), 0)
+            try {
+                var errCode: Int32 = 0
+                returnBlob = FFiOHOSPubKeyGetEncodedDer(impl.getId(), cformat, inout errCode)
+                checkAndThrow(errCode)
+                return returnBlob.toDataBlob()
+            } finally {
+                LibC.free(cformat)
+                returnBlob.free()
+            }
         }
     }
 
@@ -442,13 +473,19 @@ public class PubKey <: Key {
     public func getEncodedPem(format: String): String {
         unsafe {
             let cformat = LibC.mallocCString(format)
-            var errCode: Int32 = 0
-            let ret: CString = FFiOHOSPubKeyGetEncodedPem(impl.getId(), cformat, inout errCode)
-            LibC.free(cformat)
-            checkAndThrow(errCode)
-            let str = ret.toString()
-            LibC.free(ret)
-            return str
+            if (cformat.isNull()) {
+                throw BusinessException(17620001, "Memory operation failed.")
+            }
+            var ret: CString = CString(CPointer<UInt8>())
+            try {
+                var errCode: Int32 = 0
+                ret = FFiOHOSPubKeyGetEncodedPem(impl.getId(), cformat, inout errCode)
+                checkAndThrow(errCode)
+                return ret.toString()
+            } finally {
+                LibC.free(cformat)
+                LibC.free(ret)
+            }
         }
     }
 
@@ -470,19 +507,26 @@ public class PubKey <: Key {
     ]
     public func getEncoded(): DataBlob {
         unsafe {
-            var errCode: Int32 = 0
-            let returnBlob: HcfBlob = FFiOHOSPubKeyGetEncoded(impl.getId(), inout errCode)
-            checkAndThrow(errCode)
-            let blob = returnBlob.toDataBlob()
-            returnBlob.free()
-            return blob
+            var returnBlob: HcfBlob = HcfBlob(CPointer<UInt8>(), 0)
+            try {
+                var errCode: Int32 = 0
+                returnBlob = FFiOHOSPubKeyGetEncoded(impl.getId(), inout errCode)
+                checkAndThrow(errCode)
+                return returnBlob.toDataBlob()
+            } finally {
+                returnBlob.free()
+            }
         }
     }
 
+    // Returns a borrowed pointer owned by this PubKey wrapper. Callers must keep this PubKey
+    // alive while the returned pointer is used.
     func getRawPointer(): CPointer<Unit> {
         return unsafe { FfiOHOSPubKeyGetRawPointer(impl.getId()) }
     }
 
+    // Wraps a borrowed pointer returned by getRawPointer as a non-owning PubKey wrapper.
+    // Callers must keep the source PubKey wrapper alive while the returned PubKey is used.
     static func createFromRawPointer(ptr: CPointer<Unit>): PubKey {
         unsafe {
             var errCode: Int32 = 0
@@ -522,10 +566,8 @@ class PubKeyImpl <: RemoteDataLite {
  * AsyKeyGeneratorBySpec.
  *
  * Note:
- * The pubKey and priKey objects are members of the KeyPair object. When the KeyPair object is out of the scope, its
- * pubKey and priKey objects will be destructed.
- *
- * The service must reference the KeyPair object instead of the internal pubKey or priKey object.
+ * The pubKey and priKey objects are members of the KeyPair object. They keep the parent KeyPairImpl alive while
+ * they are alive, so callers may hold pubKey or priKey independently.
  */
 @!APILevel[
     since: "26.1.0",

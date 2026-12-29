@@ -114,6 +114,7 @@ public class SymKey <: RemoteDataLite & Key {
     public func getEncoded(): DataBlob {
         unsafe {
             let cp: CPointer<HcfBlob> = safeMalloc<HcfBlob>(count: 1)
+            cp.write(HcfBlob(CPointer<UInt8>(), 0))
             try {
                 let errCode = FfiOHOSSymKeyGetEncoded(getID(), cp)
                 checkAndThrow(errCode)
